@@ -45,6 +45,7 @@
           <div class="metrics">
             <div><span class="metric-label">BEST FITNESS</span><strong id="best-fitness">—</strong></div>
             <div><span class="metric-label">TOP SPEED</span><strong id="top-speed">0.00 <small>m/s</small></strong></div>
+            <div><span class="metric-label">BODY PITCH</span><strong id="pitch-readout">0.0°</strong></div>
             <div><span class="metric-label">FALLS</span><strong id="falls">0</strong></div>
           </div>
           <div class="controls">
@@ -59,13 +60,25 @@
           <section class="panel brain-panel">
             <div class="panel-heading compact">
               <div><p class="eyebrow">THE CONTROLLER</p><h2>Walker brain</h2></div>
-              <span class="brain-tag">5 — 8 — 2</span>
+              <span class="brain-tag">18 — 16 — 4</span>
             </div>
-            <p class="panel-copy">A feed-forward neural network reads body balance and gait phase, then controls each leg.</p>
+            <p class="panel-copy">Sensors track pitch, speed, height, hip/knee angles, and foot contact. Four motors apply hip and knee torque.</p>
             <canvas id="brain-canvas" aria-label="Visualization of the walker neural network"></canvas>
             <div class="brain-legend"><span><i class="input-key"></i> SENSORS</span><span><i class="hidden-key"></i> HIDDEN</span><span><i class="output-key"></i> MOTORS</span></div>
-            <div class="brain-output"><span>LEFT LEG</span><div class="output-track"><i id="left-output"></i></div><strong id="left-value">0.00</strong></div>
-            <div class="brain-output"><span>RIGHT LEG</span><div class="output-track"><i id="right-output"></i></div><strong id="right-value">0.00</strong></div>
+            <div class="sensor-grid">
+              <span>PITCH <b id="pitch-sensor">0.00</b></span>
+              <span>POSITION <b id="position-sensor">0.00</b></span>
+              <span>VELOCITY <b id="velocity-sensor">0.00</b></span>
+              <span>HIP L <b id="left-hip-sensor">0.00</b></span>
+              <span>KNEE L <b id="left-knee-sensor">0.00</b></span>
+              <span>HIP R <b id="right-hip-sensor">0.00</b></span>
+              <span>KNEE R <b id="right-knee-sensor">0.00</b></span>
+              <span>FEET <b id="contact-sensor">AIR</b></span>
+            </div>
+            <div class="brain-output"><span>L HIP</span><div class="output-track"><i id="motor-0"></i></div><strong id="motor-value-0">0.00</strong></div>
+            <div class="brain-output"><span>L KNEE</span><div class="output-track"><i id="motor-1"></i></div><strong id="motor-value-1">0.00</strong></div>
+            <div class="brain-output"><span>R HIP</span><div class="output-track"><i id="motor-2"></i></div><strong id="motor-value-2">0.00</strong></div>
+            <div class="brain-output"><span>R KNEE</span><div class="output-track"><i id="motor-3"></i></div><strong id="motor-value-3">0.00</strong></div>
           </section>
 
           <section class="panel evolution-panel">

@@ -62,7 +62,7 @@ h2 { margin: 0; font: 600 17px var(--heading); letter-spacing: -.3px; }
 .stage-label { position: absolute; top: 13px; left: 14px; display: flex; align-items: center; gap: 7px; color: #c3cada; font: 9px var(--mono); letter-spacing: 1px; }
 .stage-label span:last-child { margin-left: 4px; color: #7e879b; }
 .legend-dot { width: 6px; height: 6px; }
-.metrics { display: grid; grid-template-columns: repeat(3, 1fr); margin: 15px 0 18px; }
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); margin: 15px 0 18px; }
 .metrics > div { display: grid; gap: 6px; padding-left: 14px; border-left: 1px solid var(--line); }
 .metrics > div:first-child { padding-left: 0; border-left: 0; }
 .metric-label { color: #838ca0; font: 9px var(--mono); letter-spacing: .8px; }
@@ -80,20 +80,23 @@ h2 { margin: 0; font: 600 17px var(--heading); letter-spacing: -.3px; }
 .button-icon { margin-right: 5px; }
 .message { min-height: 15px; margin: 12px 0 0; color: #929cb0; font-size: 11px; line-height: 1.45; }
 
-.side-column { display: grid; grid-template-rows: 1fr 1fr; gap: 15px; }
+.side-column { display: grid; grid-template-rows: auto auto; align-content: start; gap: 15px; }
 .brain-panel, .evolution-panel { padding: 17px 17px 13px; }
 .compact { align-items: flex-start; }
 .compact .eyebrow { margin-bottom: 5px; font-size: 9px; }
 .compact h2 { font-size: 15px; }
 .brain-tag, .saved-count { padding: 5px 7px; border: 1px solid #34394b; border-radius: 5px; color: #a6aebe; font: 9px var(--mono); white-space: nowrap; }
 .panel-copy { margin: 10px 0 7px; color: #929cb0; font-size: 11px; line-height: 1.5; }
-#brain-canvas { display: block; width: 100%; height: 115px; }
+#brain-canvas { display: block; width: 100%; height: 156px; }
 .brain-legend { display: flex; justify-content: center; gap: 12px; margin: 1px 0 12px; color: #8d96a9; font: 8px var(--mono); letter-spacing: .4px; }
 .brain-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .brain-legend i { width: 6px; height: 6px; border-radius: 50%; }
 .input-key { background: var(--mint); }
 .hidden-key { background: var(--lavender); }
 .output-key { background: var(--amber); }
+.sensor-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 5px; margin: 5px 0 11px; }
+.sensor-grid span { display: grid; gap: 3px; color: #788398; font: 7px var(--mono); letter-spacing: .3px; }
+.sensor-grid b { overflow: hidden; color: #d7dddf; font: 9px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .brain-output { display: grid; grid-template-columns: 61px minmax(40px, 1fr) 32px; align-items: center; gap: 7px; margin-top: 8px; color: #9da6b8; font: 8px var(--mono); }
 .brain-output strong { text-align: right; color: var(--text); font-weight: 400; }
 .output-track { position: relative; height: 5px; overflow: hidden; border-radius: 5px; background: linear-gradient(90deg, #55353e 0 49.5%, #303749 49.5% 50.5%, #285647 50.5%); }
@@ -142,7 +145,7 @@ footer span { padding: 0 7px; color: #818ba0; }
   .button-quiet { grid-column: 1 / -1; }
   .side-column { grid-template-columns: 1fr; }
   .brain-panel, .evolution-panel { min-height: 0; }
-  #brain-canvas { height: 140px; }
+  #brain-canvas { height: 156px; }
   #fitness-canvas { height: 130px; }
   .metrics > div { padding-left: 8px; }
   .metric-label { font-size: 7px; letter-spacing: .3px; }
