@@ -1,10 +1,19 @@
-const INPUTS = 5;
-const HIDDEN = 8;
-const OUTPUTS = 2;
+const INPUTS = 18;
+const HIDDEN = 16;
+const OUTPUTS = 4;
 const POPULATION_SIZE = 32;
-const EPISODE_SECONDS = 7;
-const STEP = 1 / 60;
+const EPISODE_SECONDS = 6;
+const STEP = 1 / 120;
 const EPISODE_STEPS = Math.round(EPISODE_SECONDS / STEP);
+const GRAVITY = 9.81;
+const UPPER_LEG_LENGTH = 0.48;
+const LOWER_LEG_LENGTH = 0.48;
+const UPPER_LEG_MASS = 0.72;
+const LOWER_LEG_MASS = 0.58;
+const TORSO_MASS = 7;
+const TOTAL_MASS = TORSO_MASS + 2 * (UPPER_LEG_MASS + LOWER_LEG_MASS);
+const FOOT_RADIUS = 0.035;
+const BODY_RADIUS = 0.11;
 
 const state = {
   population: [],
@@ -18,7 +27,9 @@ const state = {
   evolving: false,
   timer: null,
   falls: 0,
-  lastOutputs: [0, 0],
+  lastOutputs: Array(OUTPUTS).fill(0),
+  lastFrameTime: null,
+  animationAccumulator: 0,
 };
 
 const walkerCanvas = document.getElementById("walker-canvas");
@@ -47,8 +58,13 @@ function makeGaitGenome() {
     outputBiases: Array(OUTPUTS).fill(0),
   };
   genome.inputWeights[0] = 2;
-  genome.outputWeights[0] = 2.5;
-  genome.outputWeights[1] = -2.5;
+  genome.inputWeights[HIDDEN + 1] = 2;
+  genome.outputWeights[0] = 1.5;
+  genome.outputWeights[1] = -1.5;
+  genome.outputWeights[2] = -1.1;
+  genome.outputWeights[3] = 1.1;
+  genome.outputWeights[OUTPUTS + 2] = 1.3;
+  genome.outputWeights[OUTPUTS + 3] = 1.3;
   return genome;
 }
 
@@ -112,15 +128,28 @@ function forward(genome, inputs) {
 function makeWalker() {
   return {
     phase: 0,
-    bodyAngle: 0.015,
-    angularVelocity: 0,
-    speed: 0,
+    x: 0,
+    y: 1.02,
+    xVelocity: 0,
+    yVelocity: 0,
+    bodyPitch: 0.01,
+    pitchVelocity: 0,
+    leftHip: 0,
+    leftHipVelocity: 0,
+    leftKnee: 0.12,
+    leftKneeVelocity: 0,
+    rightHip: 0,
+    rightHipVelocity: 0,
+    rightKnee: 0.12,
+    rightKneeVelocity: 0,
+    leftFootContact: false,
+    rightFootContact: false,
     topSpeed: 0,
     distance: 0,
     time: 0,
+    groundedTime: 0,
     leanCost: 0,
-    leftLeg: 0,
-    rightLeg: 0,
+    heightCost: 0,
     alive: true,
   };
 }
@@ -129,36 +158,182 @@ function getSensors(walker) {
   return [
     Math.sin(walker.phase),
     Math.cos(walker.phase),
-    Math.max(-1, Math.min(1, walker.bodyAngle / 0.8)),
-    Math.max(-1, Math.min(1, walker.angularVelocity / 3)),
-    Math.max(-1, Math.min(1, walker.speed / 3)),
+    clamp(walker.bodyPitch / 0.8, -1, 1),
+    clamp(walker.pitchVelocity / 4, -1, 1),
+    clamp(walker.xVelocity / 3, -1, 1),
+    clamp(walker.yVelocity / 3, -1, 1),
+    clamp((walker.y - 1.02) / 0.5, -1, 1),
+    clamp(walker.x / 8, -1, 1),
+    clamp(walker.leftHip / 1.1, -1, 1),
+    clamp(walker.leftHipVelocity / 8, -1, 1),
+    clamp(walker.leftKnee / 1.4, -1, 1),
+    clamp(walker.leftKneeVelocity / 10, -1, 1),
+    walker.leftFootContact ? 1 : -1,
+    clamp(walker.rightHip / 1.1, -1, 1),
+    clamp(walker.rightHipVelocity / 8, -1, 1),
+    clamp(walker.rightKnee / 1.4, -1, 1),
+    clamp(walker.rightKneeVelocity / 10, -1, 1),
+    walker.rightFootContact ? 1 : -1,
   ];
 }
 
+function clamp(value, minimum, maximum) {
+  return Math.max(minimum, Math.min(maximum, value));
+}
+
+function getFootKinematics(walker, side) {
+  const hip = walker[`${side}Hip`];
+  const knee = walker[`${side}Knee`];
+  const hipRate = walker[`${side}HipVelocity`];
+  const kneeRate = walker[`${side}KneeVelocity`];
+  const upperAngle = hip - walker.bodyPitch;
+  const lowerAngle = upperAngle + knee;
+  const upperRate = walker.pitchVelocity + hipRate;
+  const lowerRate = upperRate + kneeRate;
+  const upperX = UPPER_LEG_LENGTH * Math.sin(upperAngle);
+  const upperY = -UPPER_LEG_LENGTH * Math.cos(upperAngle);
+  const lowerX = LOWER_LEG_LENGTH * Math.sin(lowerAngle);
+  const lowerY = -LOWER_LEG_LENGTH * Math.cos(lowerAngle);
+  const upperXDerivative = UPPER_LEG_LENGTH * Math.cos(upperAngle);
+  const upperYDerivative = UPPER_LEG_LENGTH * Math.sin(upperAngle);
+  const lowerXDerivative = LOWER_LEG_LENGTH * Math.cos(lowerAngle);
+  const lowerYDerivative = LOWER_LEG_LENGTH * Math.sin(lowerAngle);
+  return {
+    x: walker.x + upperX + lowerX,
+    y: walker.y + upperY + lowerY,
+    xVelocity: walker.xVelocity + upperXDerivative * upperRate + lowerXDerivative * lowerRate,
+    yVelocity: walker.yVelocity + upperYDerivative * upperRate + lowerYDerivative * lowerRate,
+    upperAngle,
+    lowerAngle,
+    upperRate,
+    lowerRate,
+    hipXDerivative: upperXDerivative + lowerXDerivative,
+    hipYDerivative: upperYDerivative + lowerYDerivative,
+    kneeXDerivative: lowerXDerivative,
+    kneeYDerivative: lowerYDerivative,
+  };
+}
+
 function stepWalker(genome, walker, dt) {
-  if (!walker.alive) return [0, 0];
+  if (!walker.alive) return Array(OUTPUTS).fill(0);
   const { outputs } = forward(genome, getSensors(walker));
-  const leftTarget = outputs[0] * 0.9;
-  const rightTarget = outputs[1] * 0.9;
-  const blend = Math.min(1, dt * 13);
-  walker.leftLeg += (leftTarget - walker.leftLeg) * blend;
-  walker.rightLeg += (rightTarget - walker.rightLeg) * blend;
+  const left = getFootKinematics(walker, "left");
+  const right = getFootKinematics(walker, "right");
+  const forces = [];
 
-  const stance = Math.max(0, Math.sin(walker.phase));
-  const push = stance * Math.max(0, Math.sin(walker.leftLeg) - Math.sin(walker.rightLeg));
-  walker.speed += (push * 2.8 - walker.speed * 0.85) * dt;
-  walker.speed = Math.max(0, Math.min(3.2, walker.speed));
-  walker.topSpeed = Math.max(walker.topSpeed, walker.speed);
-  walker.distance += walker.speed * dt;
+  for (const [index, foot] of [left, right].entries()) {
+    let normal = 0;
+    let friction = 0;
+    if (foot.y < FOOT_RADIUS) {
+      normal = clamp((FOOT_RADIUS - foot.y) * 2200 - foot.yVelocity * 85, 0, 1400);
+      friction = clamp(-foot.xVelocity * 24, -normal * 0.85, normal * 0.85);
+    }
+    forces.push({ normal, friction });
+    if (index === 0) walker.leftFootContact = normal > 0;
+    else walker.rightFootContact = normal > 0;
+  }
+  if (walker.leftFootContact || walker.rightFootContact) walker.groundedTime += dt;
 
-  const legTorque = (walker.leftLeg + walker.rightLeg) * 0.42;
-  walker.angularVelocity += (legTorque - walker.bodyAngle * 1.8 - walker.angularVelocity * 1.15) * dt;
-  walker.bodyAngle += walker.angularVelocity * dt;
-  walker.phase += dt * 2 * Math.PI * 1.15;
+  let horizontalForce = 0;
+  let verticalForce = 0;
+  let pitchTorque = TORSO_MASS * GRAVITY * 0.38 * Math.sin(walker.bodyPitch);
+  const jointTorques = [
+    { hip: 0, knee: 0 },
+    { hip: 0, knee: 0 },
+  ];
+
+  for (const [index, foot] of [left, right].entries()) {
+    const { normal, friction } = forces[index];
+    horizontalForce += friction;
+    verticalForce += normal;
+    const hipContactTorque = friction * foot.hipXDerivative + normal * foot.hipYDerivative;
+    const kneeContactTorque = friction * foot.kneeXDerivative + normal * foot.kneeYDerivative;
+    pitchTorque -= hipContactTorque;
+    jointTorques[index].hip += hipContactTorque;
+    jointTorques[index].knee += kneeContactTorque;
+
+    const upperGravity = -GRAVITY * (
+      UPPER_LEG_MASS * UPPER_LEG_LENGTH * 0.5 * Math.sin(foot.upperAngle)
+      + LOWER_LEG_MASS * (
+        UPPER_LEG_LENGTH * Math.sin(foot.upperAngle)
+        + LOWER_LEG_LENGTH * 0.5 * Math.sin(foot.lowerAngle)
+      )
+    );
+    const kneeGravity = -GRAVITY * LOWER_LEG_MASS * LOWER_LEG_LENGTH * 0.5 * Math.sin(foot.lowerAngle);
+    pitchTorque -= upperGravity;
+    jointTorques[index].hip += upperGravity;
+    jointTorques[index].knee += kneeGravity;
+  }
+
+  const upperBodyY = walker.y + 0.86 * Math.cos(walker.bodyPitch);
+  const upperBodyX = walker.x + 0.86 * Math.sin(walker.bodyPitch);
+  const upperBodyXVelocity = walker.xVelocity + 0.86 * Math.cos(walker.bodyPitch) * walker.pitchVelocity;
+  const upperBodyYVelocity = walker.yVelocity - 0.86 * Math.sin(walker.bodyPitch) * walker.pitchVelocity;
+  const headY = walker.y + 1.05 * Math.cos(walker.bodyPitch);
+  const headX = walker.x + 1.05 * Math.sin(walker.bodyPitch);
+  const headXVelocity = walker.xVelocity + 1.05 * Math.cos(walker.bodyPitch) * walker.pitchVelocity;
+  const headYVelocity = walker.yVelocity - 1.05 * Math.sin(walker.bodyPitch) * walker.pitchVelocity;
+  const bodyContacts = [
+    { height: walker.y, xVelocity: walker.xVelocity, yVelocity: walker.yVelocity, xArm: 0, yArm: 0 },
+    { height: upperBodyY, xVelocity: upperBodyXVelocity, yVelocity: upperBodyYVelocity, xArm: upperBodyX - walker.x, yArm: upperBodyY - walker.y },
+    { height: headY, xVelocity: headXVelocity, yVelocity: headYVelocity, xArm: headX - walker.x, yArm: headY - walker.y },
+  ];
+  for (const contact of bodyContacts) {
+    if (contact.height >= BODY_RADIUS) continue;
+    const normal = clamp((BODY_RADIUS - contact.height) * 2600 - contact.yVelocity * 95, 0, 1800);
+    const friction = clamp(-contact.xVelocity * 28, -normal * 0.8, normal * 0.8);
+    horizontalForce += friction;
+    verticalForce += normal;
+    pitchTorque += contact.yArm * friction - contact.xArm * normal;
+  }
+
+  const leftHipTorque = outputs[0] * 7.5;
+  const leftKneeTorque = outputs[1] * 4.5;
+  const rightHipTorque = outputs[2] * 7.5;
+  const rightKneeTorque = outputs[3] * 4.5;
+  const hipInertia = 0.47;
+  const kneeInertia = 0.075;
+  const pitchInertia = 1.8;
+  const leftHipAcceleration = (jointTorques[0].hip + leftHipTorque - walker.leftHipVelocity * 0.75) / hipInertia;
+  const leftKneeAcceleration = (jointTorques[0].knee + leftKneeTorque - walker.leftKneeVelocity * 0.42) / kneeInertia;
+  const rightHipAcceleration = (jointTorques[1].hip + rightHipTorque - walker.rightHipVelocity * 0.75) / hipInertia;
+  const rightKneeAcceleration = (jointTorques[1].knee + rightKneeTorque - walker.rightKneeVelocity * 0.42) / kneeInertia;
+
+  walker.xVelocity += (horizontalForce / TOTAL_MASS - walker.xVelocity * 0.025) * dt;
+  walker.yVelocity += (-GRAVITY + verticalForce / TOTAL_MASS) * dt;
+  walker.pitchVelocity += (pitchTorque - walker.pitchVelocity * 0.65) / pitchInertia * dt;
+  walker.leftHipVelocity += leftHipAcceleration * dt;
+  walker.leftKneeVelocity += leftKneeAcceleration * dt;
+  walker.rightHipVelocity += rightHipAcceleration * dt;
+  walker.rightKneeVelocity += rightKneeAcceleration * dt;
+
+  walker.xVelocity = clamp(walker.xVelocity, -4.2, 4.2);
+  walker.yVelocity = clamp(walker.yVelocity, -12, 8);
+  walker.pitchVelocity = clamp(walker.pitchVelocity, -14, 14);
+  walker.leftHipVelocity = clamp(walker.leftHipVelocity, -12, 12);
+  walker.rightHipVelocity = clamp(walker.rightHipVelocity, -12, 12);
+  walker.leftKneeVelocity = clamp(walker.leftKneeVelocity, -14, 14);
+  walker.rightKneeVelocity = clamp(walker.rightKneeVelocity, -14, 14);
+
+  walker.x += walker.xVelocity * dt;
+  walker.y += walker.yVelocity * dt;
+  walker.bodyPitch += walker.pitchVelocity * dt;
+  walker.leftHip = clamp(walker.leftHip + walker.leftHipVelocity * dt, -1.15, 1.15);
+  walker.leftKnee = clamp(walker.leftKnee + walker.leftKneeVelocity * dt, -0.15, 1.65);
+  walker.rightHip = clamp(walker.rightHip + walker.rightHipVelocity * dt, -1.15, 1.15);
+  walker.rightKnee = clamp(walker.rightKnee + walker.rightKneeVelocity * dt, -0.15, 1.65);
+  walker.phase += dt * 2 * Math.PI * 1.1;
   walker.time += dt;
-  walker.leanCost += Math.abs(walker.bodyAngle) * dt;
+  walker.distance = walker.x;
+  walker.topSpeed = Math.max(walker.topSpeed, walker.xVelocity);
+  walker.leanCost += Math.abs(walker.bodyPitch) * dt;
+  walker.heightCost += Math.abs(walker.y - 1.02) * dt;
 
-  if (Math.abs(walker.bodyAngle) > 1.12) walker.alive = false;
+  if (!Number.isFinite(walker.y) || !Number.isFinite(walker.bodyPitch)) {
+    walker.alive = false;
+  } else if (walker.time > 0.2 && (walker.y < BODY_RADIUS + 0.025 || headY < BODY_RADIUS + 0.025)) {
+    walker.alive = false;
+  }
   return outputs;
 }
 
@@ -167,7 +342,8 @@ function evaluate(genome) {
   for (let step = 0; step < EPISODE_STEPS && walker.alive; step += 1) {
     stepWalker(genome, walker, STEP);
   }
-  const fitness = walker.distance * 3 + walker.time * 0.3 - walker.leanCost * 0.8;
+  const fitness = walker.distance * 2.5 + walker.time * 2.5 + walker.groundedTime * 1.2
+    - walker.leanCost * 5 - walker.heightCost * 1.5;
   return { genome, fitness, distance: walker.distance, time: walker.time, topSpeed: walker.topSpeed };
 }
 
@@ -242,9 +418,9 @@ function drawWalker() {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
 
-  const horizon = height * 0.78;
+  const horizon = height * 0.79;
   const distance = state.animation?.distance || 0;
-  const gridOffset = (distance * 24) % 54;
+  const gridOffset = (distance * 42) % 54;
   ctx.strokeStyle = "rgba(134, 153, 183, 0.09)";
   ctx.lineWidth = 1;
   for (let x = -54; x < width + 54; x += 54) {
@@ -260,69 +436,85 @@ function drawWalker() {
   ctx.stroke();
 
   const walker = state.animation || makeWalker();
-  const x = width * 0.48;
-  const pelvisY = horizon - 71 + Math.sin(walker.phase * 2) * 2.2;
-  const torsoAngle = walker.alive ? walker.bodyAngle : Math.sign(walker.bodyAngle || 1) * 0.9;
-  const scale = Math.min(1, height / 270);
+  const scale = Math.min(height * 0.46, 155);
+  const pelvisX = width * 0.46;
+  const pelvisY = horizon - walker.y * scale;
+  const torsoAngle = walker.bodyPitch;
+  const shoulderX = pelvisX + Math.sin(torsoAngle) * 0.86 * scale;
+  const shoulderY = pelvisY - Math.cos(torsoAngle) * 0.86 * scale;
+  const headX = pelvisX + Math.sin(torsoAngle) * 1.05 * scale;
+  const headY = pelvisY - Math.cos(torsoAngle) * 1.05 * scale;
 
-  ctx.save();
-  ctx.translate(x, pelvisY);
-  ctx.scale(scale, scale);
-  ctx.rotate(torsoAngle);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "#75e3bd";
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.moveTo(0, 1);
-  ctx.lineTo(0, -55);
-  ctx.stroke();
-  ctx.fillStyle = "#f4f3e8";
-  ctx.beginPath();
-  ctx.arc(0, -72, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#151a26";
-  ctx.beginPath();
-  ctx.arc(5, -74, 2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#75e3bd";
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(0, -48);
-  ctx.lineTo(-18, -21);
-  ctx.lineTo(-23 + Math.sin(walker.phase) * 4, -10);
-  ctx.moveTo(0, -48);
-  ctx.lineTo(18, -21);
-  ctx.lineTo(23 + Math.sin(walker.phase + Math.PI) * 4, -10);
-  ctx.stroke();
-  ctx.restore();
-
   const legs = [
-    { angle: walker.leftLeg + torsoAngle * 0.35, color: "#b9a2ff" },
-    { angle: walker.rightLeg + torsoAngle * 0.35, color: "#75e3bd" },
+    { side: "left", hip: walker.leftHip, knee: walker.leftKnee, color: "#b9a2ff" },
+    { side: "right", hip: walker.rightHip, knee: walker.rightKnee, color: "#75e3bd" },
   ];
-  for (let index = 0; index < legs.length; index += 1) {
-    const leg = legs[index];
-    const hipX = x + (index === 0 ? -7 : 7);
-    const hipY = pelvisY + 2;
-    const footX = hipX + Math.sin(leg.angle) * 48;
-    const footY = Math.min(horizon - 4, hipY + Math.cos(leg.angle) * 66);
+  for (const leg of legs) {
+    const upperAngle = leg.hip - torsoAngle;
+    const lowerAngle = upperAngle + leg.knee;
+    const hipX = pelvisX + (leg.side === "left" ? -5 : 5);
+    const kneeX = hipX + Math.sin(upperAngle) * UPPER_LEG_LENGTH * scale;
+    const kneeY = pelvisY + Math.cos(upperAngle) * UPPER_LEG_LENGTH * scale;
+    const footX = kneeX + Math.sin(lowerAngle) * LOWER_LEG_LENGTH * scale;
+    const footY = kneeY + Math.cos(lowerAngle) * LOWER_LEG_LENGTH * scale;
     ctx.strokeStyle = leg.color;
     ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(hipX, hipY);
-    ctx.lineTo(footX, footY - 5);
+    ctx.moveTo(hipX, pelvisY);
+    ctx.lineTo(kneeX, kneeY);
     ctx.stroke();
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(kneeX, kneeY);
+    ctx.lineTo(footX, footY);
+    ctx.stroke();
+    ctx.fillStyle = "#f4f3e8";
+    ctx.beginPath();
+    ctx.arc(kneeX, kneeY, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = walker[`${leg.side}FootContact`] ? "#ffc978" : leg.color;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(footX, footY - 5);
-    ctx.lineTo(footX + 13, footY - 2);
+    ctx.moveTo(footX, footY);
+    ctx.lineTo(footX + 14, footY + 1);
     ctx.stroke();
   }
 
+  ctx.strokeStyle = "#75e3bd";
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(pelvisX, pelvisY);
+  ctx.lineTo(shoulderX, shoulderY);
+  ctx.stroke();
+  const armSwing = Math.sin(walker.phase) * 0.12;
+  ctx.strokeStyle = "#75e3bd";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(shoulderX, shoulderY + 10);
+  ctx.lineTo(shoulderX - 18 + armSwing * scale, shoulderY + 34);
+  ctx.lineTo(shoulderX - 18 + armSwing * scale, shoulderY + 47);
+  ctx.moveTo(shoulderX, shoulderY + 10);
+  ctx.lineTo(shoulderX + 18 - armSwing * scale, shoulderY + 34);
+  ctx.lineTo(shoulderX + 18 - armSwing * scale, shoulderY + 47);
+  ctx.stroke();
+  ctx.fillStyle = "#f4f3e8";
+  ctx.beginPath();
+  ctx.arc(headX, headY, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#151a26";
+  ctx.beginPath();
+  ctx.arc(headX + Math.cos(torsoAngle) * 4, headY + Math.sin(torsoAngle) * 4, 1.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffc978";
+  ctx.beginPath();
+  ctx.arc(pelvisX, pelvisY, 6, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = "#8993aa";
   ctx.font = "10px ui-monospace, monospace";
-  ctx.fillText("2D PHYSICS MODEL", 16, height - 14);
+  ctx.fillText("ARTICULATED 2D PHYSICS", 16, height - 14);
   const fillWidth = Math.max(0, Math.min(width - 32, distance * 10));
   ctx.fillStyle = "rgba(117, 227, 189, 0.12)";
   ctx.fillRect(16, 16, width - 32, 3);
@@ -334,15 +526,17 @@ function drawBrain() {
   const { context: ctx, width, height } = fitCanvas(brainCanvas);
   if (!width || !height) return;
   ctx.clearRect(0, 0, width, height);
-  const inputs = state.animation ? getSensors(state.animation) : [0, 1, 0, 0, 0];
+  const walker = state.animation || makeWalker();
+  const inputs = getSensors(walker);
   const genome = state.champion || makeGaitGenome();
   const { hidden, outputs } = forward(genome, inputs);
+  updateSensorReadouts(walker);
   const layers = [
     { count: INPUTS, x: width * 0.12, values: inputs, color: "#75e3bd" },
     { count: HIDDEN, x: width * 0.51, values: hidden, color: "#b9a2ff" },
     { count: OUTPUTS, x: width * 0.88, values: outputs, color: "#ffc978" },
   ];
-  const nodeY = (layer, index) => height * 0.5 + (index - (layer.count - 1) / 2) * Math.min(17, height / 10);
+  const nodeY = (layer, index) => height * 0.5 + (index - (layer.count - 1) / 2) * Math.min(8, height / (layer.count + 1));
   const pointX = (layer) => layer.x;
   const inputLayer = layers[0];
   const hiddenLayer = layers[1];
@@ -386,15 +580,29 @@ function drawBrain() {
 }
 
 function updateBrainOutputs(outputs) {
-  for (let i = 0; i < 2; i += 1) {
+  for (let i = 0; i < OUTPUTS; i += 1) {
     const value = outputs[i];
-    const side = i === 0 ? "left" : "right";
-    document.getElementById(`${side}-value`).textContent = value.toFixed(2);
-    const bar = document.getElementById(`${side}-output`);
+    document.getElementById(`motor-value-${i}`).textContent = value.toFixed(2);
+    const bar = document.getElementById(`motor-${i}`);
     bar.style.width = `${Math.abs(value) * 50}%`;
     bar.style.left = value < 0 ? `${50 - Math.abs(value) * 50}%` : "50%";
     bar.style.background = value < 0 ? "#ff7484" : "#75e3bd";
   }
+}
+
+function updateSensorReadouts(walker) {
+  document.getElementById("pitch-readout").textContent = `${(walker.bodyPitch * 180 / Math.PI).toFixed(1)}°`;
+  document.getElementById("pitch-sensor").textContent = walker.bodyPitch.toFixed(2);
+  document.getElementById("position-sensor").textContent = walker.x.toFixed(2);
+  document.getElementById("velocity-sensor").textContent = walker.xVelocity.toFixed(2);
+  document.getElementById("left-hip-sensor").textContent = walker.leftHip.toFixed(2);
+  document.getElementById("left-knee-sensor").textContent = walker.leftKnee.toFixed(2);
+  document.getElementById("right-hip-sensor").textContent = walker.rightHip.toFixed(2);
+  document.getElementById("right-knee-sensor").textContent = walker.rightKnee.toFixed(2);
+  document.getElementById("contact-sensor").textContent = [
+    walker.leftFootContact ? "L" : "",
+    walker.rightFootContact ? "R" : "",
+  ].filter(Boolean).join("+") || "AIR";
 }
 
 function drawFitness() {
@@ -505,7 +713,7 @@ async function saveChampion() {
       method: "POST",
       body: JSON.stringify({
         name: `Walker · Gen ${state.championGeneration} · ${state.bestFitness.toFixed(1)} fitness`,
-        description: `Champion from generation ${state.championGeneration}. Best recorded fitness: ${state.bestFitness.toFixed(2)}. The brain has 5 sensor inputs, 8 hidden neurons, and 2 leg motors.`,
+        description: `Champion from generation ${state.championGeneration}. Best recorded fitness: ${state.bestFitness.toFixed(2)}. The brain has 18 sensor inputs, 16 hidden neurons, and 4 hip/knee torque motors.`,
       }),
     });
     await loadExperiments();
@@ -517,22 +725,29 @@ async function saveChampion() {
   }
 }
 
-function animate() {
-  if (state.champion && state.animation) {
-    const wasAlive = state.animation.alive;
-    const outputs = stepWalker(state.champion, state.animation, STEP);
-    if (wasAlive && !state.animation.alive) {
-      state.falls += 1;
-      document.getElementById("falls").textContent = state.falls.toLocaleString();
-      document.getElementById("walker-state").textContent = "Fell — resetting";
-    } else if (!state.animation.alive) {
-      state.animation = makeWalker();
-    } else {
-      document.getElementById("walker-state").textContent = state.running ? "Training" : "Walking";
+function animate(timestamp = performance.now()) {
+  const elapsed = state.lastFrameTime === null ? 0 : Math.min((timestamp - state.lastFrameTime) / 1000, 0.1);
+  state.lastFrameTime = timestamp;
+  state.animationAccumulator += elapsed;
+
+  while (state.animationAccumulator >= STEP) {
+    if (state.champion && state.animation) {
+      if (!state.animation.alive) state.animation = makeWalker();
+      const wasAlive = state.animation.alive;
+      state.lastOutputs = stepWalker(state.champion, state.animation, STEP);
+      if (wasAlive && !state.animation.alive) {
+        state.falls += 1;
+        document.getElementById("falls").textContent = state.falls.toLocaleString();
+        document.getElementById("walker-state").textContent = "Body hit the ground";
+      } else {
+        document.getElementById("walker-state").textContent = state.running ? "Training" : "Walking";
+      }
     }
+    state.animationAccumulator -= STEP;
+  }
+  if (state.animation) {
     document.getElementById("distance").textContent = `${state.animation.distance.toFixed(2)} m`;
     document.getElementById("top-speed").innerHTML = `${state.animation.topSpeed.toFixed(2)} <small>m/s</small>`;
-    state.lastOutputs = outputs;
   } else {
     document.getElementById("walker-state").textContent = "Ready";
   }

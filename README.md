@@ -1,8 +1,8 @@
 # NeuroStride — Walker Lab
 
-An interactive neural-network playground where a population of tiny walkers evolves a better gait. Each walker's 5–8–2 feed-forward brain reads gait phase, body tilt, angular velocity, and speed, then controls its two legs. A genetic algorithm selects walkers that travel farther while staying upright and mutates their network weights for the next generation.
+An interactive neural-network playground where a population of tiny walkers evolves a better gait. Each walker's 18–16–4 feed-forward brain reads body pitch and speed, pelvis position, hip/knee angles and velocities, gait phase, and foot contact. Its four outputs apply torque at the left/right hip and knee joints. A genetic algorithm selects walkers that travel farther and stay upright, then mutates their network weights for the next generation.
 
-The animation uses a deliberately small 2D physics model so training runs instantly in the browser; it is an educational demo, not a physical robotics simulator. Champion notes are saved by the Flask backend in `mini_ai_lab/data/experiments.json`.
+The browser runs a lightweight articulated 2D model with gravity, joint inertia, foot-ground contact, friction, and torso collision. A walker falls when its body contacts the ground, not from an arbitrary pitch-angle cutoff. This is an educational simulation rather than a full robotics physics engine. Champion notes are saved by the Flask backend in `mini_ai_lab/data/experiments.json`.
 
 ## Run locally
 
