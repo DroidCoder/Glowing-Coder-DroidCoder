@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101219">
+    <title>NeuroStride — Walker Lab</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="NeuroStride home">
+          <span class="brand-mark">N</span>
+          <span>NEURO<span class="brand-light">STRIDE</span></span>
+        </a>
+        <div class="live-status"><span class="pulse"></span><span id="connection">Connecting...</span></div>
+      </header>
+
+      <section class="intro">
+        <div>
+          <p class="eyebrow">EVOLUTIONARY ROBOTICS / 001</p>
+          <h1>Teach a neural net<br><span>how to walk.</span></h1>
+          <p class="lede">A tiny brain, a wobbly body, and generations of trial and error. Watch the best walker learn to move.</p>
+        </div>
+        <div class="generation-badge">
+          <span class="eyebrow">GENERATION</span>
+          <strong id="generation">00</strong>
+        </div>
+      </section>
+
+      <section class="workspace" aria-label="Walker playground">
+        <div class="panel stage-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">LIVE SIMULATION</p>
+              <h2>Walker <span class="online-dot"></span></h2>
+            </div>
+            <div class="stage-readout"><span id="walker-state">Ready</span><strong id="distance">0.00 m</strong></div>
+          </div>
+          <div class="stage">
+            <canvas id="walker-canvas" aria-label="Animated neural network walker simulation"></canvas>
+            <div class="stage-label"><span class="legend-dot"></span> CHAMPION <span id="champ-generation">GEN 0</span></div>
+          </div>
+          <div class="metrics">
+            <div><span class="metric-label">BEST FITNESS</span><strong id="best-fitness">—</strong></div>
+            <div><span class="metric-label">TOP SPEED</span><strong id="top-speed">0.00 <small>m/s</small></strong></div>
+            <div><span class="metric-label">FALLS</span><strong id="falls">0</strong></div>
+          </div>
+          <div class="controls">
+            <button id="train-button" class="button button-primary"><span class="button-icon">▶</span> Start evolving</button>
+            <button id="evolve-button" class="button button-secondary">Evolve once <span aria-hidden="true">↗</span></button>
+            <button id="save-button" class="button button-quiet" disabled>Save champion</button>
+          </div>
+          <p id="message" class="message" role="status">Ready when you are. Start evolving to train the first generation.</p>
+        </div>
+
+        <aside class="side-column">
+          <section class="panel brain-panel">
+            <div class="panel-heading compact">
+              <div><p class="eyebrow">THE CONTROLLER</p><h2>Walker brain</h2></div>
+              <span class="brain-tag">5 — 8 — 2</span>
+            </div>
+            <p class="panel-copy">A feed-forward neural network reads body balance and gait phase, then controls each leg.</p>
+            <canvas id="brain-canvas" aria-label="Visualization of the walker neural network"></canvas>
+            <div class="brain-legend"><span><i class="input-key"></i> SENSORS</span><span><i class="hidden-key"></i> HIDDEN</span><span><i class="output-key"></i> MOTORS</span></div>
+            <div class="brain-output"><span>LEFT LEG</span><div class="output-track"><i id="left-output"></i></div><strong id="left-value">0.00</strong></div>
+            <div class="brain-output"><span>RIGHT LEG</span><div class="output-track"><i id="right-output"></i></div><strong id="right-value">0.00</strong></div>
+          </section>
+
+          <section class="panel evolution-panel">
+            <div class="panel-heading compact">
+              <div><p class="eyebrow">NATURAL SELECTION</p><h2>Fitness over time</h2></div>
+            </div>
+            <p class="panel-copy">Each generation keeps the strongest walkers and mutates their brain weights.</p>
+            <canvas id="fitness-canvas" aria-label="Graph of best fitness by generation"></canvas>
+            <div class="chart-footer"><span>GEN 0</span><span id="chart-latest">WAITING FOR DATA</span></div>
+          </section>
+        </aside>
+      </section>
+
+      <section class="bottom-grid">
+        <div class="how-it-works">
+          <p class="eyebrow">SMALL BRAIN. BIG AMBITION.</p>
+          <p>Every walker starts with a slightly different neural network. The ones that move farther without falling pass their weights to the next generation.</p>
+        </div>
+        <section class="panel saved-panel">
+          <div class="panel-heading compact">
+            <div><p class="eyebrow">YOUR LAB NOTES</p><h2>Saved champions</h2></div>
+            <span class="saved-count"><span id="saved-count">0</span> SAVED</span>
+          </div>
+          <div id="experiments" class="experiment-list"><p class="empty">No saved champions yet.</p></div>
+        </section>
+      </section>
+      <footer>BUILT TO LEARN <span>·</span> POWERED BY EVOLUTION <span>·</span> NO ROBOTS WERE HARMED</footer>
+    </main>
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  </body>
+</html>
