@@ -1,0 +1,139 @@
+
+* {
+    box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+            padding: 24px 16px;
+                background: #101218;
+                    color: #edf0f7;
+                        font-family: system-ui, sans-serif;
+                        }
+
+                        main {
+                            max-width: 850px;
+                                margin: auto;
+                                }
+
+                                header {
+                                    display: flex;
+                                        justify-content: space-between;
+                                            align-items: center;
+                                                gap: 12px;
+                                                    margin-bottom: 30px;
+                                                    }
+
+                                                    h1 {
+                                                        margin: 0;
+                                                            font-size: 28px;
+                                                            }
+
+                                                            h2 {
+                                                                font-size: 18px;
+                                                                }
+
+                                                                header p {
+                                                                    color: #9299aa;
+                                                                        margin: 5px 0;
+                                                                        }
+
+                                                                        #connection {
+                                                                            color: #62d99b;
+                                                                                font-size: 13px;
+                                                                                }
+
+                                                                                .stats {
+                                                                                    display: grid;
+                                                                                        grid-template-columns: 1fr 1fr;
+                                                                                            gap: 12px;
+                                                                                                margin-bottom: 20px;
+                                                                                                }
+
+                                                                                                .stat, .panel, .experiment {
+                                                                                                    background: #1a1e29;
+                                                                                                        border: 1px solid #2b3040;
+                                                                                                            border-radius: 12px;
+                                                                                                                padding: 18px;
+                                                                                                                }
+
+                                                                                                                .stat span {
+                                                                                                                    display: block;
+                                                                                                                        color: #9299aa;
+                                                                                                                            font-size: 13px;
+                                                                                                                            }
+
+                                                                                                                            .stat strong {
+                                                                                                                                display: block;
+                                                                                                                                    font-size: 26px;
+                                                                                                                                        margin-top: 8px;
+                                                                                                                                        }
+
+                                                                                                                                        .panel {
+                                                                                                                                            margin-bottom: 28px;
+                                                                                                                                            }
+
+                                                                                                                                            input, textarea {
+                                                                                                                                                display: block;
+                                                                                                                                                    width: 100%;
+                                                                                                                                                        padding: 13px;
+                                                                                                                                                            margin: 12px 0;
+                                                                                                                                                                border-radius: 8px;
+                                                                                                                                                                    border: 1px solid #363d50;
+                                                                                                                                                                        background: #11151e;
+                                                                                                                                                                            color: white;
+                                                                                                                                                                                font: inherit;
+                                                                                                                                                                                }
+
+                                                                                                                                                                                textarea {
+                                                                                                                                                                                    min-height: 90px;
+                                                                                                                                                                                        resize: vertical;
+                                                                                                                                                                                        }
+
+                                                                                                                                                                                        button {
+                                                                                                                                                                                            border: 0;
+                                                                                                                                                                                                border-radius: 8px;
+                                                                                                                                                                                                    padding: 12px 18px;
+                                                                                                                                                                                                        background: #6578ed;
+                                                                                                                                                                                                            color: white;
+                                                                                                                                                                                                                font-weight: 600;
+                                                                                                                                                                                                                    cursor: pointer;
+                                                                                                                                                                                                                    }
+
+                                                                                                                                                                                                                    button:active {
+                                                                                                                                                                                                                        opacity: 0.75;
+                                                                                                                                                                                                                        }
+
+                                                                                                                                                                                                                        #message {
+                                                                                                                                                                                                                            color: #62d99b;
+                                                                                                                                                                                                                                font-size: 13px;
+                                                                                                                                                                                                                                }
+
+                                                                                                                                                                                                                                .experiment {
+                                                                                                                                                                                                                                    margin-bottom: 12px;
+                                                                                                                                                                                                                                    }
+
+                                                                                                                                                                                                                                    .experiment h3 {
+                                                                                                                                                                                                                                        margin: 0 0 8px;
+                                                                                                                                                                                                                                            overflow-wrap: anywhere;
+                                                                                                                                                                                                                                            }
+
+                                                                                                                                                                                                                                            .experiment p {
+                                                                                                                                                                                                                                                color: #a5adbd;
+                                                                                                                                                                                                                                                    overflow-wrap: anywhere;
+                                                                                                                                                                                                                                                    }
+
+                                                                                                                                                                                                                                                    .experiment small {
+                                                                                                                                                                                                                                                        color: #7e8799;
+                                                                                                                                                                                                                                                        }
+
+                                                                                                                                                                                                                                                        .delete {
+                                                                                                                                                                                                                                                            background: #813e4a;
+                                                                                                                                                                                                                                                                margin-top: 10px;
+                                                                                                                                                                                                                                                                }
+
+                                                                                                                                                                                                                                                                .empty {
+                                                                                                                                                                                                                                                                    color: #9299aa;
+                                                                                                                                                                                                                                                                        padding: 20px 0;
+                                                                                                                                                                                                                                                                        }
+                                                                                                                                                                                                                                                                        
